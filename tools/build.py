@@ -36,6 +36,8 @@ def es_check(js, name):
 
 # Which recordings the books use: 'voice' = George, 'voice-l' = Lily (both Kokoro, tools/voice-make.py), 'voice-a' = the teacher's own voice
 VOICE = 'voice-l'
+# The teacher's own recordings from Voice Studio (docs/studio/, tools/voice-own.py). Where one exists it is used instead of VOICE.
+OWN = 'voice-t'
 
 def build_book(bid, code, grade, title, short, sub):
     b = 'books/' + bid
@@ -44,7 +46,8 @@ def build_book(bid, code, grade, title, short, sub):
     extras = sorted(f for f in os.listdir(ddir) if re.match(r'^labs.*\.js$', f)) + (['projects.js'] if os.path.exists(os.path.join(ddir, 'projects.js')) else [])
     vj = os.path.join(R, 'tools', 'voice', bid + '.json')
     vids = [k for k in (json.load(open(vj, encoding='utf8')) if os.path.exists(vj) else {}) if os.path.exists(os.path.join(R, 'docs', VOICE, k + '.mp3'))]
-    js = '\n'.join([rd(b + '/book.js'), 'BOOK.sw = "../sw.js"; BOOK.swScope = "../"; BOOK.voiceDir = "../%s/"; BOOK.voiceIds = "%s";' % (VOICE, ','.join(sorted(vids)))] +
+    own = [k for k in (json.load(open(vj, encoding='utf8')) if os.path.exists(vj) else {}) if os.path.exists(os.path.join(R, 'docs', OWN, k + '.mp3'))]
+    js = '\n'.join([rd(b + '/book.js'), 'BOOK.sw = "../sw.js"; BOOK.swScope = "../"; BOOK.voiceDir = "../%s/"; BOOK.voiceIds = "%s"; BOOK.voiceOwnDir = "../%s/"; BOOK.voiceOwnIds = "%s";' % (VOICE, ','.join(sorted(vids)), OWN, ','.join(sorted(own)))] +
                    [rd('%s/data/%s.js' % (b, u)) for u in units] +
                    ([rd(b + '/data/glossary.js')] if os.path.exists(os.path.join(ddir, 'glossary.js')) else []) + [rd('%s/data/%s' % (b, f)) for f in extras] + [rd('engine/app.js')])
     js = esb(js, 'js', TARGET_JS); es_check(js, bid)
@@ -53,10 +56,27 @@ def build_book(bid, code, grade, title, short, sub):
     html = fill(rd('engine/page-head.html')).replace('/*CSS*/', css) + \
            fill(rd('engine/body.html')).replace('/*JS*/', js.replace('</script', '<\\/script')) + '\n</body>\n</html>\n'
     wr('docs/%s/index.html' % bid, html)
-    print('docs/%s/index.html  %d KB  (%d units, %d voice clips)' % (bid, len(html) // 1024, len(units), len(vids)))
+    print('docs/%s/index.html  %d KB  (%d units, %d voice clips, %d in the teacher\'s voice)' % (bid, len(html) // 1024, len(units), len(vids), len(own)))
 
 for bk in BOOKS: build_book(*bk)
 shutil.copy(os.path.join(R, 'engine/library.html'), os.path.join(R, 'docs/index.html'))
+
+# Voice Studio (docs/studio/): every text the books read aloud, in book order, for the teacher to record (not linked from the library)
+def build_studio():
+    rows, seen = [], {}
+    for i, bid in enumerate([bk[0] for bk in BOOKS]):
+        vj = os.path.join(R, 'tools', 'voice', bid + '.json')
+        if not os.path.exists(vj): continue
+        for k, t in json.load(open(vj, encoding='utf8')).items():
+            if k in seen: rows[seen[k]][2] |= 1 << i
+            else: seen[k] = len(rows); rows.append([k, t, 1 << i])
+    od = os.path.join(R, 'docs', OWN)
+    inbook = sorted(f[:-4] for f in os.listdir(od) if f.endswith('.mp3')) if os.path.isdir(od) else []
+    html = rd('engine/studio.html').replace('/*TEXTS*/[]', json.dumps(rows, ensure_ascii=False, separators=(',', ':')).replace('</', '<\\/')) \
+                                   .replace('/*INBOOK*/[]', json.dumps(inbook, separators=(',', ':')))
+    wr('docs/studio/index.html', html)
+    print('docs/studio/index.html  %d KB  (%d texts, %d in the teacher\'s voice)' % (len(html.encode('utf8')) // 1024, len(rows), len(inbook)))
+build_studio()
 open(os.path.join(R, 'docs/.nojekyll'), 'w').close()
 
 manifest = {

@@ -45,6 +45,13 @@ After GitHub Pages is switched on (see below) the books are at:
 
 Not included: automatic pronunciation scoring.
 
+## Voice Studio (the teacher's own voice)
+
+`https://senatorq8.github.io/english-pearls/studio/` (not linked from the library) lists every text the books read aloud
+(11,006 texts). Record each one with the microphone, then press **Save takes to a file** to download a .zip.
+Run `python3 tools/voice-own.py voice-takes-….zip` and `npm run build`: the books use your voice wherever you recorded
+a text, and Lily's voice for the rest, so you can record a little at a time.
+
 ## Repository layout
 
 ```

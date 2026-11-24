@@ -105,10 +105,13 @@
   const vkey = (t) => { const k = plain(t).replace(/\s+/g, " ").trim(); return hashStr(k).toString(36) + k.length.toString(36); };
   const VOICE_IDS = new Set(String(BOOK.voiceIds || "").split(",").filter(Boolean));
   const VOICE_DIR = BOOK.voiceDir || "../voice/";
+  // the teacher's own recordings (Voice Studio): used instead of the natural voice wherever one exists
+  const OWN_IDS = new Set(String(BOOK.voiceOwnIds || "").split(",").filter(Boolean));
+  const OWN_DIR = BOOK.voiceOwnDir || "../voice-t/";
   const collect = (t) => { if (window.__SAY) window.__SAY.push(String(t)); };
   const CLIP = {
     el: null,
-    url(text) { if (S.settings.voice === "device" || !VOICE_IDS.size) return null; const k = vkey(text); return VOICE_IDS.has(k) ? VOICE_DIR + k + ".mp3" : null; },
+    url(text) { if (S.settings.voice === "device" || !VOICE_IDS.size) return null; const k = vkey(text); return OWN_IDS.has(k) ? OWN_DIR + k + ".mp3" : VOICE_IDS.has(k) ? VOICE_DIR + k + ".mp3" : null; },
     blobs: {}, order: [],
     // fetch the clip as a whole file (works offline through the service worker and on iPad/iPhone), keep the last 60
     get(url) {
